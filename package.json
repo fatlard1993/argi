@@ -20,6 +20,8 @@
 		"test": "bun test",
 		"lint": "bun --bun eslint",
 		"lint:fix": "bun --bun eslint --fix",
+		"lld": "lldtdd run",
+		"lld:lint": "lldtdd lint",
 		"format": "bun run lint:fix && bun --bun prettier --write . | grep -q unchanged",
 		"analyze": "bun run devTools/bundle-analysis.js",
 		"version": "npm version",
