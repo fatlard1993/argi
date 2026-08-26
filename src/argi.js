@@ -645,6 +645,8 @@ class Argi {
 	/** Sets defaultValue on any flag not matched during parsing. */
 	#applyDefaultValues() {
 		this.optionNames.forEach(flag => {
+			if (!this.#config[flag]) return;
+
 			const { defaultValue } = this.#config[flag];
 
 			if (this.#matched.has(flag) || defaultValue === undefined) return;
