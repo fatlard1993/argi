@@ -1,11 +1,11 @@
+const { fixupPluginRules } = require('@eslint/compat');
 const globals = require('globals');
 const js = require('@eslint/js');
 const jsdoc = require('eslint-plugin-jsdoc');
 
-const importPlugin = require('eslint-plugin-import');
-const spellcheck = require('eslint-plugin-spellcheck');
-const unicorn = require('eslint-plugin-unicorn');
-const writeGoodComments = require('eslint-plugin-write-good-comments');
+const importPlugin = fixupPluginRules(require('eslint-plugin-import'));
+const spellcheck = fixupPluginRules(require('eslint-plugin-spellcheck'));
+const writeGoodComments = fixupPluginRules(require('eslint-plugin-write-good-comments'));
 
 module.exports = [
 	{
@@ -26,7 +26,6 @@ module.exports = [
 			import: importPlugin,
 			'write-good-comments': writeGoodComments,
 			spellcheck,
-			unicorn,
 		},
 		languageOptions: {
 			globals: {
@@ -41,23 +40,6 @@ module.exports = [
 			'prefer-const': 'error',
 			'no-async-promise-executor': 'off',
 			'no-prototype-builtins': 'off',
-
-			'unicorn/filename-case': 'off',
-			'unicorn/no-null': 'off',
-			'unicorn/no-await-expression-member': 'off',
-			'unicorn/no-array-for-each': 'off',
-			'unicorn/prefer-spread': 'off',
-			'unicorn/no-negated-condition': 'off',
-			'unicorn/no-array-reduce': 'off',
-			'unicorn/no-array-callback-reference': 'off',
-			'unicorn/prefer-query-selector': 'off',
-			'unicorn/no-this-assignment': 'off',
-			'unicorn/consistent-function-scoping': 'off',
-			'unicorn/numeric-separators-style': 'off',
-			'unicorn/prefer-switch': 'off',
-			'unicorn/prefer-dom-node-dataset': 'off',
-			'unicorn/prefer-global-this': 'off',
-			'unicorn/import-style': 'off',
 
 			// TODO This rule doesn't work after updating to eslint 9
 			// https://github.com/import-js/eslint-plugin-import/pull/2829
