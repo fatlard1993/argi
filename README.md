@@ -282,6 +282,7 @@ new Argi({
 | Property       | Type               | Description                                   |
 | -------------- | ------------------ | --------------------------------------------- |
 | `alias`        | `string\|string[]` | Short names (e.g., `'v'` or `['v', 'debug']`) |
+| `conflictsWith` | `string\|string[]` | Flag names that cannot be used together        |
 | `variableName` | `string`           | Display name in help                          |
 
 #### Tail Arguments Only
@@ -323,6 +324,24 @@ node script.js --verbose-mode  # hyphenated alias
 node script.js --debug         # alias that looks like a different flag
 node script.js '--?'           # shell glob — requires quoting
 ```
+
+### Mutually Exclusive Flags
+
+Declare a conflict on either flag using the other flag's name. For example, both
+`--quiet --verbose` and `-vq` exit with code 1:
+
+```javascript
+const argi = new Argi({
+	options: {
+		quiet: { type: 'boolean', alias: 'q', conflictsWith: 'verbose' },
+		verbose: { type: 'boolean', alias: 'v' },
+	},
+});
+```
+
+Use an array such as `conflictsWith: ['verbose', 'debug']` to list several
+conflicts. Only flags supplied on the command line count. This includes explicit
+negations such as `--no-verbose` and excludes default values.
 
 ### Custom Validation
 
