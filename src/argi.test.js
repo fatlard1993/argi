@@ -307,6 +307,42 @@ describe('Argi', () => {
 		});
 	});
 
+	describe('mutually exclusive flags', () => {
+		const options = {
+			interactive: { type: 'boolean', alias: 'i', conflictsWith: 'force' },
+			force: { type: 'boolean', alias: 'f', defaultValue: false },
+		};
+
+		test('one declaration rejects either order and chained aliases', () => {
+			for (const argv of [['--interactive', '--force'], ['--force', '-i'], ['-if']]) {
+				const argi = new Argi({ options, argv, parse: false });
+				expect(() => argi.parse()).toThrow(ArgiExit);
+			}
+			expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/--interactive.*--force/));
+		});
+
+		test('only explicitly supplied flags count, even when their value is false', () => {
+			const argi = new Argi({ options, argv: ['-i', '--', '--force'] });
+			expect(argi.options).toEqual({ interactive: true, force: false });
+			expect(argi.passThrough).toEqual(['--force']);
+			expect(exitSpy).not.toHaveBeenCalled();
+
+			new Argi({ options, argv: ['-i', '--no-force'] });
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('a command flag can conflict with multiple global flags', () => {
+			const commands = { run: { options: { mode: { conflictsWith: ['interactive', 'force'] } } } };
+			new Argi({ commands, options, argv: ['run', '--mode', 'safe', '-f'] });
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('built-in help takes precedence', () => {
+			new Argi({ options, argv: ['-if', '--help'] });
+			expect(exitSpy).toHaveBeenCalledWith(0);
+		});
+	});
+
 	describe('required options', () => {
 		test('should enforce required options', () => {
 			process.argv = ['node', 'script.js'];

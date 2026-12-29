@@ -43,6 +43,7 @@ const exit = (code = 1) => {
  * @property {boolean} [required=false] - Whether the option must exist
  * @property {Function} [test] - Validation function
  * @property {string|string[]} [alias] - Alternative flag names
+ * @property {string|string[]} [conflictsWith] - Flag names that cannot be supplied with this flag
  * @property {*} [defaultValue] - Default value if not provided
  */
 
@@ -607,6 +608,23 @@ class Argi {
 		exit();
 	}
 
+	/** Check explicit flags so defaults do not trigger conflicts. */
+	#enforceConflicts() {
+		for (const name of this.#matched) {
+			const { conflictsWith } = this.#config[name];
+			if (!conflictsWith) continue;
+
+			for (const other of [].concat(conflictsWith)) {
+				if (!this.#matched.has(other)) continue;
+
+				console.error(
+					`${paint('Error:', palette.red)} Flags ${this.#config[name].string} and ${this.#config[other].string} cannot be used together`,
+				);
+				exit();
+			}
+		}
+	}
+
 	/** Checks that all required flags and tail args have values. Exits on missing. */
 	#enforceRequired() {
 		this.requiredOptions.forEach(option => {
@@ -803,6 +821,7 @@ class Argi {
 			exit(0);
 		}
 
+		this.#enforceConflicts();
 		this.#parseTailArgs();
 		this.#enforceRequired();
 		this.#applyDefaultValues();
