@@ -43,7 +43,7 @@ const exit = (code = 1) => {
  * @property {boolean} [required=false] - Whether the option must exist
  * @property {Function} [test] - Validation function
  * @property {string|string[]} [alias] - Alternative flag names
- * @property {string|string[]} [conflictsWith] - Flag names that cannot be supplied with this flag
+ * @property {string|string[]} [conflictsWith] - Names of conflicting flags, without prefixes or aliases
  * @property {*} [defaultValue] - Default value if not provided
  */
 
