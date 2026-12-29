@@ -367,6 +367,27 @@ class Argi {
 		this.argArray = this.argArray.slice(0, passThroughSplit);
 	}
 
+	/** @returns {string} The executable and the command words recognized so far. */
+	get #invocation() {
+		return [this.packageJSON.name || basename(process.argv[1] || 'cli'), ...this.commandPath].join(' ');
+	}
+
+	/**
+	 * Prints a diagnostic with a hint for the active command when built-in help is available.
+	 * @param {string} message - The specific input error and any usage details
+	 */
+	#fail(message) {
+		const help = this.#config.help;
+		// An unknown sub-command can fail before registerOptions merges its parent's flags.
+		const showHelp =
+			help?.type === 'boolean' &&
+			help === this.defaults.config.help &&
+			!Object.hasOwn(this.#optionsForPath(this.commandPath), 'help');
+
+		console.error(showHelp ? `${message}\n${paint('Help:', palette.green)} ${this.#invocation} --help` : message);
+		exit();
+	}
+
 	/** Walks argv consuming command words as deep as declared command trees allow. Populates commandPath and command. */
 	#parseCommand() {
 		if (!this.commands) return;
@@ -381,13 +402,9 @@ class Argi {
 			if (!cursor[arg]) {
 				const label = this.commandPath.length === 0 ? 'command' : 'sub-command';
 
-				console.error(
-					`${paint('Error:', palette.red)} Unknown ${label} "${arg}"\n${paint(`Available ${label}s:`, palette.cyan)} ${Object.keys(cursor).join(', ')}\n`,
+				this.#fail(
+					`${paint('Error:', palette.red)} Unknown ${label} "${arg}"\n${paint(`Available ${label}s:`, palette.cyan)} ${Object.keys(cursor).join(', ')}`,
 				);
-
-				exit();
-
-				return;
 			}
 
 			this.commandPath.push(arg);
@@ -513,16 +530,14 @@ class Argi {
 					} else if (type !== 'boolean') {
 						const flagDisplay = `${flagName.length > 1 ? '--' : '-'}${flagName}`;
 
-						console.error(
+						this.#fail(
 							`${paint('Error:', palette.red)} Missing value for flag ${flagDisplay}\n${paint(
 								'Expected:',
 								palette.cyan,
 							)} ${flagDisplay} <${variableName}>\n${paint('Example:', palette.green)} ${
-								this.packageJSON.name
-							} ${flagDisplay} "your-value"\n`,
+								this.#invocation
+							} ${flagDisplay} "your-value"`,
 						);
-
-						exit();
 					}
 				}
 
@@ -552,17 +567,14 @@ class Argi {
 			if (raw[0] === '-') break;
 
 			if (!this.tail[index]) {
-				console.error(
+				this.#fail(
 					`${paint('Error:', palette.red)} Unknown tail argument "${raw}"\n${paint(
 						'Available tail arguments:',
 						palette.cyan,
 					)} ${this.tail.map(t => t.name).join(', ')}\n${paint('Usage:', palette.green)} ${
-						this.packageJSON.name
-					} [options] ${this.tail.map(t => `<${t.name}>`).join(' ')}\n`,
+						this.#invocation
+					} [options] ${this.tail.map(t => `<${t.name}>`).join(' ')}`,
 				);
-
-				exit();
-				break;
 			}
 
 			const {
@@ -602,25 +614,19 @@ class Argi {
 
 		if (testResults && typeof testResults === 'boolean') return;
 
-		console.error(testResults || `"${name}" failed validation`);
-
-		exit();
+		this.#fail(testResults || `"${name}" failed validation`);
 	}
 
 	/** Checks that all required flags and tail args have values. Exits on missing. */
 	#enforceRequired() {
 		this.requiredOptions.forEach(option => {
 			if (this.options[option] === undefined) {
-				console.error(
+				this.#fail(
 					`${paint('Error:', palette.red)} Required option "${option}" is missing\n${paint(
 						'Usage:',
 						palette.cyan,
-					)} ${this.packageJSON.name} --${option} <value>\n${paint('Help:', palette.green)} ${
-						this.packageJSON.name
-					} --help\n`,
+					)} ${this.#invocation} --${option} <value>`,
 				);
-
-				exit();
 			}
 		});
 
@@ -628,16 +634,12 @@ class Argi {
 			this.tail.forEach(({ required, name, variableName }) => {
 				if (!required || this.options[name] !== undefined) return;
 
-				console.error(
+				this.#fail(
 					`${paint('Error:', palette.red)} Missing required tail argument "${variableName || name}"\n${paint(
 						'Usage:',
 						palette.cyan,
-					)} ${this.packageJSON.name} ${this.tail.map(({ name: n, variableName: varName }) => `<${varName || n}>`).join(' ')}\n${paint('Help:', palette.green)} ${
-						this.packageJSON.name
-					} --help\n`,
+					)} ${this.#invocation} ${this.tail.map(({ name: n, variableName: varName }) => `<${varName || n}>`).join(' ')}`,
 				);
-
-				exit();
 			});
 		}
 	}
@@ -734,13 +736,9 @@ class Argi {
 		};
 
 		if (!scripts[shell]) {
-			console.error(
-				`${paint('Error:', palette.red)} Unknown shell "${shell}"\n${paint('Supported:', palette.cyan)} bash, zsh, fish\n`,
+			this.#fail(
+				`${paint('Error:', palette.red)} Unknown shell "${shell}"\n${paint('Supported:', palette.cyan)} bash, zsh, fish`,
 			);
-
-			exit();
-
-			return;
 		}
 
 		console.log(scripts[shell]);
@@ -810,9 +808,7 @@ class Argi {
 		if (this.#captureRemaining) {
 			this.remaining = [...this.argArray];
 		} else if (this.argArray.length > 0) {
-			console.error(`${paint('Error:', palette.red)} Unknown arguments: ${this.argArray.join(', ')}`);
-
-			exit();
+			this.#fail(`${paint('Error:', palette.red)} Unknown arguments: ${this.argArray.join(', ')}`);
 		}
 
 		return this;

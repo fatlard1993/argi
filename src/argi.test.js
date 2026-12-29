@@ -9,12 +9,13 @@ const originalArgv = process.argv;
 describe('Argi', () => {
 	let exitSpy;
 	let consoleSpy;
+	let errorSpy;
 
 	beforeEach(() => {
 		// Mock process.exit to prevent actual process termination
 		exitSpy = spyOn(process, 'exit').mockImplementation(() => {});
 		consoleSpy = spyOn(console, 'log').mockImplementation(() => {});
-		spyOn(console, 'error').mockImplementation(() => {});
+		errorSpy = spyOn(console, 'error').mockImplementation(() => {});
 		spyOn(console, 'warn').mockImplementation(() => {});
 	});
 
@@ -23,6 +24,7 @@ describe('Argi', () => {
 		process.argv = originalArgv;
 		exitSpy?.mockRestore();
 		consoleSpy?.mockRestore();
+		errorSpy?.mockRestore();
 	});
 
 	describe('constructor', () => {
@@ -395,6 +397,48 @@ describe('Argi', () => {
 	});
 
 	describe('error handling', () => {
+		const packageJSON = { name: 'tool' };
+
+		test('includes a help hint in the error for unknown flags', () => {
+			new Argi({ packageJSON, argv: ['--unknown'] });
+
+			expect(exitSpy).toHaveBeenCalledWith(1);
+			expect(consoleSpy).not.toHaveBeenCalled();
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('Unknown arguments: --unknown'));
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('tool --help'));
+		});
+
+		test('suggests help for the deepest recognized command', () => {
+			const commands = { remote: { commands: { add: {} } } };
+
+			new Argi({ packageJSON, commands, argv: ['remote', 'unknown'] });
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('tool remote --help'));
+
+			new Argi({ packageJSON, commands, argv: ['remote', 'add', '--unknown'] });
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('tool remote add --help'));
+		});
+
+		test('preserves validation details and suggests help when parsing manually', () => {
+			const argi = new Argi({ packageJSON, parse: false, argv: ['--port', 'abc'] });
+
+			expect(() => argi.parse({ port: { type: 'integer' } })).toThrow(ArgiExit);
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('not a valid integer'));
+			expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('tool --help'));
+			expect(exitSpy).not.toHaveBeenCalled();
+		});
+
+		test('does not suggest help when disabled or shadowed by a command option', () => {
+			const options = { output: { required: true } };
+			const commands = { docs: { options: { help: { type: 'string' } }, commands: { list: {} } } };
+
+			new Argi({ packageJSON, argv: [], options, defaults: { config: { help: false } } });
+			new Argi({ packageJSON, argv: ['docs'], options, commands });
+			new Argi({ packageJSON, argv: ['docs', 'unknown'], commands });
+
+			expect(errorSpy).toHaveBeenCalledTimes(3);
+			expect(errorSpy).not.toHaveBeenCalledWith(expect.stringContaining('--help'));
+		});
+
 		test('should handle undefined arguments', () => {
 			process.argv = ['node', 'script.js', 'unknown'];
 
