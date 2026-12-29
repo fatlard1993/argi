@@ -1,4 +1,4 @@
-# argi
+# <img src="./icon.svg" width="32" alt=""> argi
 
 A CLI argument parser built around one constraint: every argument is declared before it is parsed. Subcommands, flags, and tail arguments each get their own schema — argi walks `process.argv` against it and returns a typed object. Anything undeclared is an error.
 
