@@ -73,6 +73,8 @@ class Argi {
 	#builtinKeys = new Set();
 	#argv = null;
 	#captureRemaining = false;
+	#autoExit = false;
+	#inParse = false;
 
 	/**
 	 * @param {ArgiConfig} config - Parser configuration
@@ -119,6 +121,7 @@ class Argi {
 		this.tail = tail || null;
 		this.#argv = argv || null;
 		this.#captureRemaining = !!remaining;
+		this.#autoExit = Boolean(parse);
 		this.commandPath = [];
 		this.#config = { ...this.defaults.config, ...options };
 		this.#baseConfig = { ...this.#config };
@@ -302,7 +305,7 @@ class Argi {
 			console.log(this.#getFlagHelpText(flag));
 		});
 
-		exit(0);
+		this.#exit(0);
 	}
 
 	/**
@@ -697,6 +700,16 @@ class Argi {
 	}
 
 	/**
+	 * Exits via ArgiExit when inside parse() or in manual mode, otherwise calls process.exit().
+	 * @param {number} [code] - Exit code
+	 */
+	#exit(code = 1) {
+		if (this.#inParse || !this.#autoExit) exit(code);
+
+		process.exit(code);
+	}
+
+	/**
 	 * Outputs a shell completion setup script for bash, zsh, or fish, then exits with code 0.
 	 * Wire this up to a flag or command in your CLI; the --_completions query protocol is always active.
 	 * @param {string} shell - Target shell: 'bash', 'zsh', or 'fish'
@@ -738,14 +751,14 @@ class Argi {
 				`${paint('Error:', palette.red)} Unknown shell "${shell}"\n${paint('Supported:', palette.cyan)} bash, zsh, fish\n`,
 			);
 
-			exit();
+			this.#exit();
 
 			return;
 		}
 
 		console.log(scripts[shell]);
 
-		exit(0);
+		this.#exit(0);
 	}
 
 	/**
@@ -756,6 +769,16 @@ class Argi {
 	 * @throws {ArgiExit} On help/version (code 0) or validation errors (code 1)
 	 */
 	parse(options) {
+		this.#inParse = true;
+
+		try {
+			return this.#parse(options);
+		} finally {
+			this.#inParse = false;
+		}
+	}
+
+	#parse(options) {
 		this.options = {};
 		this.command = undefined;
 		this.commandPath = [];

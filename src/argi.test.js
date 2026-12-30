@@ -777,6 +777,46 @@ describe('Argi', () => {
 			expect(thrown).toBeInstanceOf(ArgiExit);
 			expect(thrown.code).toBe(1);
 		});
+
+		test('printCompletions should call process.exit(0) without throwing when parse is true', () => {
+			process.argv = ['node', 'script.js', '--completions', 'bash'];
+			const argi = new Argi({
+				options: {
+					completions: { type: 'string', description: 'Shell completions' },
+				},
+			});
+			const output = [];
+
+			consoleSpy.mockImplementation(s => output.push(s));
+
+			expect(() => argi.printCompletions(argi.options.completions)).not.toThrow();
+			expect(output[0]).toContain('complete -F');
+			expect(exitSpy).toHaveBeenCalledWith(0);
+		});
+
+		test('printCompletions should call process.exit(1) without throwing for unknown shell when parse is true', () => {
+			process.argv = ['node', 'script.js', '--completions', 'powershell'];
+			const argi = new Argi({
+				options: {
+					completions: { type: 'string', description: 'Shell completions' },
+				},
+			});
+
+			expect(() => argi.printCompletions(argi.options.completions)).not.toThrow();
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('printHelp should call process.exit(0) without throwing when called after parse:true construction', () => {
+			process.argv = ['node', 'script.js'];
+			const argi = new Argi({
+				options: {
+					verbose: { type: 'boolean', description: 'Verbose' },
+				},
+			});
+
+			expect(() => argi.printHelp()).not.toThrow();
+			expect(exitSpy).toHaveBeenCalledWith(0);
+		});
 	});
 
 	describe('commands', () => {
