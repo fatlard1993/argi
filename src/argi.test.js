@@ -309,6 +309,42 @@ describe('Argi', () => {
 		});
 	});
 
+	describe('mutually exclusive flags', () => {
+		const options = {
+			interactive: { type: 'boolean', alias: 'i', conflictsWith: 'force' },
+			force: { type: 'boolean', alias: 'f', defaultValue: false },
+		};
+
+		test('one declaration rejects either order and chained aliases', () => {
+			for (const argv of [['--interactive', '--force'], ['--force', '-i'], ['-if']]) {
+				const argi = new Argi({ options, argv, parse: false });
+				expect(() => argi.parse()).toThrow(ArgiExit);
+			}
+			expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/--interactive.*--force/));
+		});
+
+		test('only explicitly supplied flags count, even when their value is false', () => {
+			const argi = new Argi({ options, argv: ['-i', '--', '--force'] });
+			expect(argi.options).toEqual({ interactive: true, force: false });
+			expect(argi.passThrough).toEqual(['--force']);
+			expect(exitSpy).not.toHaveBeenCalled();
+
+			new Argi({ options, argv: ['-i', '--no-force'] });
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('a command flag can conflict with multiple global flags', () => {
+			const commands = { run: { options: { mode: { conflictsWith: ['interactive', 'force'] } } } };
+			new Argi({ commands, options, argv: ['run', '--mode', 'safe', '-f'] });
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('built-in help takes precedence', () => {
+			new Argi({ options, argv: ['-if', '--help'] });
+			expect(exitSpy).toHaveBeenCalledWith(0);
+		});
+	});
+
 	describe('required options', () => {
 		test('should enforce required options', () => {
 			process.argv = ['node', 'script.js'];
@@ -820,6 +856,64 @@ describe('Argi', () => {
 
 			expect(thrown).toBeInstanceOf(ArgiExit);
 			expect(thrown.code).toBe(1);
+		});
+
+		test('printCompletions should call process.exit(0) without throwing when parse is true', () => {
+			process.argv = ['node', 'script.js', '--completions', 'bash'];
+			const argi = new Argi({
+				options: {
+					completions: { type: 'string', description: 'Shell completions' },
+				},
+			});
+			const output = [];
+
+			consoleSpy.mockImplementation(s => output.push(s));
+
+			expect(() => argi.printCompletions(argi.options.completions)).not.toThrow();
+			expect(output[0]).toContain('complete -F');
+			expect(exitSpy).toHaveBeenCalledWith(0);
+		});
+
+		test('printCompletions should call process.exit(1) without throwing for unknown shell when parse is true', () => {
+			process.argv = ['node', 'script.js', '--completions', 'powershell'];
+			const argi = new Argi({
+				options: {
+					completions: { type: 'string', description: 'Shell completions' },
+				},
+			});
+
+			expect(() => argi.printCompletions(argi.options.completions)).not.toThrow();
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('printHelp should call process.exit(0) without throwing when called after parse:true construction', () => {
+			process.argv = ['node', 'script.js'];
+			const argi = new Argi({
+				options: {
+					verbose: { type: 'boolean', description: 'Verbose' },
+				},
+			});
+
+			expect(() => argi.printHelp()).not.toThrow();
+			expect(exitSpy).toHaveBeenCalledWith(0);
+		});
+
+		test('parse should throw ArgiExit when called again after parse:true construction', () => {
+			process.argv = ['node', 'script.js'];
+			const argi = new Argi({ options: {} });
+			let thrown;
+
+			process.argv = ['node', 'script.js', '--help'];
+
+			try {
+				argi.parse();
+			} catch (error) {
+				thrown = error;
+			}
+
+			expect(thrown).toBeInstanceOf(ArgiExit);
+			expect(thrown.code).toBe(0);
+			expect(exitSpy).not.toHaveBeenCalled();
 		});
 	});
 

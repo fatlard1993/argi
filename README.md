@@ -1,4 +1,4 @@
-# argi
+# <img src="./icon.svg" width="32" alt=""> argi
 
 A CLI argument parser built around one constraint: every argument is declared before it is parsed. Subcommands, flags, and tail arguments each get their own schema — argi walks `process.argv` against it and returns a typed object. Anything undeclared is an error.
 
@@ -282,6 +282,7 @@ new Argi({
 | Property       | Type               | Description                                   |
 | -------------- | ------------------ | --------------------------------------------- |
 | `alias`        | `string\|string[]` | Short names (e.g., `'v'` or `['v', 'debug']`) |
+| `conflictsWith` | `string\|string[]` | Flag names that cannot be used together        |
 | `variableName` | `string`           | Display name in help                          |
 
 #### Tail Arguments Only
@@ -323,6 +324,25 @@ node script.js --verbose-mode  # hyphenated alias
 node script.js --debug         # alias that looks like a different flag
 node script.js '--?'           # shell glob — requires quoting
 ```
+
+### Mutually Exclusive Flags
+
+Declare a conflict on either flag. Use the other flag's option key in
+`conflictsWith` (`'verbose'` in this example). The parser resolves aliases on the
+command line, so both `--quiet --verbose` and `-vq` exit with code 1.
+
+```javascript
+const argi = new Argi({
+	options: {
+		quiet: { type: 'boolean', alias: 'q', conflictsWith: 'verbose' },
+		verbose: { type: 'boolean', alias: 'v' },
+	},
+});
+```
+
+Use an array such as `conflictsWith: ['verbose', 'debug']` to list several
+conflicts. Only flags supplied on the command line count. This includes explicit
+negations such as `--no-verbose` and excludes default values.
 
 ### Custom Validation
 

@@ -14,6 +14,7 @@ export interface TailConfig {
 export interface FlagConfig {
 	type?: BuiltinType | string;
 	alias?: string | string[];
+	conflictsWith?: string | string[];
 	variableName?: string;
 	description?: string;
 	required?: boolean;

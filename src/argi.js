@@ -43,6 +43,7 @@ const exit = (code = 1) => {
  * @property {boolean} [required=false] - Whether the option must exist
  * @property {Function} [test] - Validation function
  * @property {string|string[]} [alias] - Alternative flag names
+ * @property {string|string[]} [conflictsWith] - Names of conflicting flags, without prefixes or aliases
  * @property {*} [defaultValue] - Default value if not provided
  */
 
@@ -73,6 +74,8 @@ class Argi {
 	#builtinKeys = new Set();
 	#argv = null;
 	#captureRemaining = false;
+	#autoExit = false;
+	#inParse = false;
 
 	/**
 	 * @param {ArgiConfig} config - Parser configuration
@@ -119,6 +122,7 @@ class Argi {
 		this.tail = tail || null;
 		this.#argv = argv || null;
 		this.#captureRemaining = !!remaining;
+		this.#autoExit = Boolean(parse);
 		this.commandPath = [];
 		this.#config = { ...this.defaults.config, ...options };
 		this.#baseConfig = { ...this.#config };
@@ -302,7 +306,7 @@ class Argi {
 			console.log(this.#getFlagHelpText(flag));
 		});
 
-		exit(0);
+		this.#exit(0);
 	}
 
 	/**
@@ -385,7 +389,7 @@ class Argi {
 			!Object.hasOwn(this.#optionsForPath(this.commandPath), 'help');
 
 		console.error(showHelp ? `${message}\n${paint('Help:', palette.green)} ${this.#invocation} --help` : message);
-		exit();
+		this.#exit();
 	}
 
 	/** Walks argv consuming command words as deep as declared command trees allow. Populates commandPath and command. */
@@ -617,6 +621,22 @@ class Argi {
 		this.#fail(testResults || `"${name}" failed validation`);
 	}
 
+	/** Check explicit flags so defaults do not trigger conflicts. */
+	#enforceConflicts() {
+		for (const name of this.#matched) {
+			const { conflictsWith } = this.#config[name];
+			if (!conflictsWith) continue;
+
+			for (const other of [].concat(conflictsWith)) {
+				if (!this.#matched.has(other)) continue;
+
+				this.#fail(
+					`${paint('Error:', palette.red)} Flags ${this.#config[name].string} and ${this.#config[other].string} cannot be used together`,
+				);
+			}
+		}
+	}
+
 	/** Checks that all required flags and tail args have values. Exits on missing. */
 	#enforceRequired() {
 		this.requiredOptions.forEach(option => {
@@ -699,6 +719,16 @@ class Argi {
 	}
 
 	/**
+	 * Exits via ArgiExit when inside parse() or in manual mode, otherwise calls process.exit().
+	 * @param {number} [code] - Exit code
+	 */
+	#exit(code = 1) {
+		if (this.#inParse || !this.#autoExit) exit(code);
+
+		process.exit(code);
+	}
+
+	/**
 	 * Outputs a shell completion setup script for bash, zsh, or fish, then exits with code 0.
 	 * Wire this up to a flag or command in your CLI; the --_completions query protocol is always active.
 	 * @param {string} shell - Target shell: 'bash', 'zsh', or 'fish'
@@ -739,11 +769,13 @@ class Argi {
 			this.#fail(
 				`${paint('Error:', palette.red)} Unknown shell "${shell}"\n${paint('Supported:', palette.cyan)} bash, zsh, fish`,
 			);
+
+			return;
 		}
 
 		console.log(scripts[shell]);
 
-		exit(0);
+		this.#exit(0);
 	}
 
 	/**
@@ -754,6 +786,16 @@ class Argi {
 	 * @throws {ArgiExit} On help/version (code 0) or validation errors (code 1)
 	 */
 	parse(options) {
+		this.#inParse = true;
+
+		try {
+			return this.#parse(options);
+		} finally {
+			this.#inParse = false;
+		}
+	}
+
+	#parse(options) {
 		this.options = {};
 		this.command = undefined;
 		this.commandPath = [];
@@ -801,6 +843,7 @@ class Argi {
 			exit(0);
 		}
 
+		this.#enforceConflicts();
 		this.#parseTailArgs();
 		this.#enforceRequired();
 		this.#applyDefaultValues();
