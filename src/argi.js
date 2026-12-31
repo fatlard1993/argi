@@ -558,7 +558,7 @@ class Argi {
 					this.options[optionName] = negated ? false : true;
 				else this.options[optionName] = transform(value ?? defaultValue);
 
-				if (test) this.#testOption(optionName, this.options[optionName], test);
+				if (test) this.#testOption(`${optionName.length > 1 ? '--' : '-'}${optionName}`, this.options[optionName], test);
 			}
 
 			this.argArray = newArguments;
@@ -590,6 +590,7 @@ class Argi {
 			const {
 				rest,
 				name,
+				variableName,
 				type = this.defaults.type,
 				test = this.defaults.test[type],
 				transform = this.defaults.transform[type],
@@ -605,7 +606,7 @@ class Argi {
 				value = transform(raw);
 			}
 
-			if (test) this.#testOption(name, value, test);
+			if (test) this.#testOption(`"${variableName || name}"`, value, test);
 
 			this.options[name] = value;
 
@@ -615,16 +616,16 @@ class Argi {
 
 	/**
 	 * Runs a validation function against a parsed value. Exits with error on failure.
-	 * @param {string} name - Option name (for error messages)
+	 * @param {string} label - The flag or tail argument as the error should show it
 	 * @param {*} value - The parsed value to check
 	 * @param {Function} test - Validation function: returns true or an error string
 	 */
-	#testOption(name, value, test) {
+	#testOption(label, value, test) {
 		const testResults = test(value);
 
 		if (testResults && typeof testResults === 'boolean') return;
 
-		this.#fail(testResults || `"${name}" failed validation`);
+		this.#fail(`${paint('Error:', palette.red)} Invalid value for ${label}${testResults ? `: ${testResults}` : ''}`);
 	}
 
 	/** Check explicit flags so defaults do not trigger conflicts. */

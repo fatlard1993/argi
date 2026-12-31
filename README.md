@@ -447,7 +447,7 @@ const argi = new Argi({
 
 ```
 $ node script.js --port 99999
-Port must be 1-65535
+Error: Invalid value for --port: Port must be 1-65535
 Help: script --help
 
 $ node script.js

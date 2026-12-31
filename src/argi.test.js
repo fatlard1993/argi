@@ -474,6 +474,17 @@ describe('Argi', () => {
 			expect(exitSpy).not.toHaveBeenCalled();
 		});
 
+		test('names the flag or tail argument that failed validation', () => {
+			new Argi({ packageJSON, argv: ['-n', 'abc'], options: { count: { type: 'integer', alias: 'n' } } });
+			expect(errorSpy).toHaveBeenLastCalledWith(expect.stringContaining('Invalid value for --count: not a valid integer'));
+
+			new Argi({ packageJSON, argv: ['x'], options: {}, tail: [{ name: 'file', test: () => 'Must exist' }] });
+			expect(errorSpy).toHaveBeenLastCalledWith(expect.stringContaining('Invalid value for "file": Must exist'));
+
+			new Argi({ packageJSON, argv: ['--mode', 'x'], options: { mode: { test: () => false } } });
+			expect(errorSpy).toHaveBeenLastCalledWith(expect.stringMatching(/Invalid value for --mode\n/));
+		});
+
 		test('does not suggest help when disabled or shadowed by a command option', () => {
 			const options = { output: { required: true } };
 			const commands = { docs: { options: { help: { type: 'string' } }, commands: { list: {} } } };
