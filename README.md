@@ -327,9 +327,9 @@ node script.js '--?'           # shell glob — requires quoting
 
 ### Mutually Exclusive Flags
 
-Declare a conflict on either flag. Use the other flag's option key in
-`conflictsWith` (`'verbose'` in this example). The parser resolves aliases on the
-command line, so both `--quiet --verbose` and `-vq` exit with code 1.
+Declare a conflict on either flag, using the other flag's name or alias without
+dashes. Both `--quiet --verbose` and `-vq` exit with code 1, and `--help` lists the
+conflict on both flags.
 
 ```javascript
 const argi = new Argi({

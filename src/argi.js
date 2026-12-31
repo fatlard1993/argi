@@ -43,7 +43,7 @@ const exit = (code = 1) => {
  * @property {boolean} [required=false] - Whether the option must exist
  * @property {Function} [test] - Validation function
  * @property {string|string[]} [alias] - Alternative flag names
- * @property {string|string[]} [conflictsWith] - Names of conflicting flags, without prefixes or aliases
+ * @property {string|string[]} [conflictsWith] - Names or aliases of conflicting flags, without dashes
  * @property {*} [defaultValue] - Default value if not provided
  */
 
@@ -232,6 +232,10 @@ class Argi {
 		let { description = '' } = this.#config[flag];
 
 		if (description.length > 0) description = `\t${description}\n`;
+
+		const conflicts = this.#conflictsOf(flag).map(other => `${other.length > 1 ? '--' : '-'}${other}`);
+
+		if (conflicts.length > 0) description += `\tConflicts with ${conflicts.join(', ')}\n`;
 
 		return `${paint(string, palette.blue)}\n\t[${paint(variableName, palette.cyan)}${
 			defaultValue === undefined ? '' : ' :: ' + paint(defaultValue, palette.green)
@@ -628,15 +632,23 @@ class Argi {
 		this.#fail(`${paint('Error:', palette.red)} Invalid value for ${label}${testResults ? `: ${testResults}` : ''}`);
 	}
 
+	/**
+	 * @param {string} flag - Option key
+	 * @returns {string[]} Keys of the flags it conflicts with, whichever side declared it
+	 */
+	#conflictsOf(flag) {
+		const declares = (from, to) =>
+			[].concat(this.#config[from]?.conflictsWith || []).some(name => name === to || this.aliasMap[name] === to);
+
+		return this.optionNames.filter(other => other !== flag && (declares(flag, other) || declares(other, flag)));
+	}
+
 	/** Check explicit flags so defaults do not trigger conflicts. */
 	#enforceConflicts() {
 		for (const name of this.#matched) {
-			const { conflictsWith } = this.#config[name];
-			if (!conflictsWith) continue;
+			const other = this.#conflictsOf(name).find(flag => this.#matched.has(flag));
 
-			for (const other of [].concat(conflictsWith)) {
-				if (!this.#matched.has(other)) continue;
-
+			if (other) {
 				this.#fail(
 					`${paint('Error:', palette.red)} Flags ${this.#config[name].string} and ${this.#config[other].string} cannot be used together`,
 				);

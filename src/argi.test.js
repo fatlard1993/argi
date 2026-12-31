@@ -339,6 +339,21 @@ describe('Argi', () => {
 			expect(exitSpy).toHaveBeenCalledWith(1);
 		});
 
+		test('a conflict can be declared by alias', () => {
+			const byAlias = { quiet: { type: 'boolean', conflictsWith: 'v' }, verbose: { type: 'boolean', alias: 'v' } };
+
+			new Argi({ options: byAlias, argv: ['--quiet', '--verbose'] });
+			expect(exitSpy).toHaveBeenCalledWith(1);
+		});
+
+		test('help shows a conflict on both flags', () => {
+			new Argi({ options, argv: ['--help'] });
+
+			const help = consoleSpy.mock.calls.flat().join('\n');
+			expect(help).toContain('Conflicts with --force');
+			expect(help).toContain('Conflicts with --interactive');
+		});
+
 		test('built-in help takes precedence', () => {
 			new Argi({ options, argv: ['-if', '--help'] });
 			expect(exitSpy).toHaveBeenCalledWith(0);
