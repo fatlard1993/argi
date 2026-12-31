@@ -482,6 +482,8 @@ try {
 }
 ```
 
+`printHelp()` and `printCompletions()` follow the same setting when you call them yourself: they exit the process by default, and throw `ArgiExit` with `parse: false`. When you call `parse()` yourself, help, version and errors always throw `ArgiExit`, even on an instance that already parsed in its constructor.
+
 ## Pass-Through Arguments
 
 `--` stops argi from parsing the rest of argv. Everything after it lands in `argi.passThrough` as a raw array — useful when your CLI wraps another tool and needs to forward arguments unchanged.
