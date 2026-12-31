@@ -817,6 +817,24 @@ describe('Argi', () => {
 			expect(() => argi.printHelp()).not.toThrow();
 			expect(exitSpy).toHaveBeenCalledWith(0);
 		});
+
+		test('parse should throw ArgiExit when called again after parse:true construction', () => {
+			process.argv = ['node', 'script.js'];
+			const argi = new Argi({ options: {} });
+			let thrown;
+
+			process.argv = ['node', 'script.js', '--help'];
+
+			try {
+				argi.parse();
+			} catch (error) {
+				thrown = error;
+			}
+
+			expect(thrown).toBeInstanceOf(ArgiExit);
+			expect(thrown.code).toBe(0);
+			expect(exitSpy).not.toHaveBeenCalled();
+		});
 	});
 
 	describe('commands', () => {
