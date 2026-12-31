@@ -434,6 +434,8 @@ Setting `help: false` is common when argi is used as a sub-parser and the parent
 
 By default, argi catches its own errors — prints a formatted message to stderr and exits with code `1`. Your code only runs if parsing succeeded.
 
+When built-in help is available, the error includes a command you can run for help. For example, `tool remote add --unknown` suggests `tool remote add --help`. An unknown sub-command such as `tool remote typo` suggests `tool remote --help`.
+
 ```javascript
 const argi = new Argi({
 	options: {
@@ -445,12 +447,13 @@ const argi = new Argi({
 
 ```
 $ node script.js --port 99999
-Error: Port must be 1-65535
+Port must be 1-65535
+Help: script --help
 
 $ node script.js
 Error: Required option "name" is missing
 Usage: script --name <value>
-Help:  script --help
+Help: script --help
 ```
 
 ### Manual
