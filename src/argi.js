@@ -72,6 +72,7 @@ class Argi {
 	#config = {};
 	#baseConfig = {};
 	#builtinKeys = new Set();
+	#builtins = { help: { type: 'boolean', alias: ['h', '?'] }, version: { type: 'boolean' } };
 	#argv = null;
 	#captureRemaining = false;
 	#autoExit = false;
@@ -109,8 +110,7 @@ class Argi {
 				...defaults.test,
 			},
 			config: {
-				help: { type: 'boolean', alias: ['h', '?'] },
-				version: { type: 'boolean' },
+				...this.#builtins,
 				...defaults.config,
 			},
 		};
@@ -371,6 +371,14 @@ class Argi {
 		this.argArray = this.argArray.slice(0, passThroughSplit);
 	}
 
+	/**
+	 * @param {'help'|'version'} flag - Built-in flag name
+	 * @returns {boolean} False once the caller has disabled or replaced the flag
+	 */
+	#isBuiltin(flag) {
+		return this.#config[flag] === this.#builtins[flag];
+	}
+
 	/** @returns {string} The executable and the command words recognized so far. */
 	get #invocation() {
 		return [this.packageJSON.name || basename(process.argv[1] || 'cli'), ...this.commandPath].join(' ');
@@ -381,11 +389,9 @@ class Argi {
 	 * @param {string} message - The specific input error and any usage details
 	 */
 	#fail(message) {
-		const help = this.#config.help;
 		// An unknown sub-command can fail before registerOptions merges its parent's flags.
 		const showHelp =
-			help?.type === 'boolean' &&
-			help === this.defaults.config.help &&
+			this.#isBuiltin('help') &&
 			!Object.hasOwn(this.#optionsForPath(this.commandPath), 'help');
 
 		console.error(showHelp ? `${message}\n${paint('Help:', palette.green)} ${this.#invocation} --help` : message);
@@ -835,9 +841,9 @@ class Argi {
 		this.registerOptions({ ...(options || {}), ...this.#optionsForPath(this.commandPath) });
 		this.#parseFlags();
 
-		if (this.defaults.config.help && this.#config.help === this.defaults.config.help && this.options.help) this.printHelp();
+		if (this.#isBuiltin('help') && this.options.help) this.printHelp();
 
-		if (this.defaults.config.version && this.#config.version === this.defaults.config.version && this.options.version) {
+		if (this.#isBuiltin('version') && this.options.version) {
 			console.log(this.versionText);
 
 			exit(0);

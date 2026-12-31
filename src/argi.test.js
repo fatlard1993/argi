@@ -396,6 +396,17 @@ describe('Argi', () => {
 			expect(exitSpy).toHaveBeenCalledWith(1); // unknown argument, not help
 		});
 
+		test('should hand a replaced built-in flag to the caller instead of printing and exiting', () => {
+			for (const flag of ['help', 'version']) {
+				const argi = new Argi({ argv: [`--${flag}`], defaults: { config: { [flag]: { type: 'boolean' } } } });
+
+				expect(argi.options[flag]).toBe(true);
+			}
+
+			expect(consoleSpy).not.toHaveBeenCalled();
+			expect(exitSpy).not.toHaveBeenCalled();
+		});
+
 		test('should disable built-in version flag via defaults.config', () => {
 			process.argv = ['node', 'script.js', '--version'];
 

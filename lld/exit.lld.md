@@ -10,6 +10,10 @@ A CLI program ends in one of two ways: it delivers its result, or it reaches a d
   - does `--version` produce a zero exit code?
   - does `-h` produce a zero exit code?
 
+## A replaced built-in belongs to the caller
+- passing a flag definition for `help` or `version` in `defaults.config` takes over that flag -- the parser reports it in options like any other flag and neither prints nor exits
+  - new Subject({ defaults: { config: { version: { type: 'boolean' } } }, argv: ['--version'], parse: true }) captures a -> a.options.version === true
+
 ## Bad input exits with failure
 - when the user's input is wrong, the process exits non-zero to signal failure to the calling environment
   - does an unknown flag produce a non-zero exit code?
